@@ -157,6 +157,13 @@ export function createServer({ config, bridge, now = Date.now }) {
       }
     }
 
+    // For Sonarr's webhook "On Manual Interaction Required". The body does not matter, the bridge asks Sonarr itself.
+    if (route === '/hook/sonarr' && req.method === 'POST' && bridge.hasSeries) {
+      req.resume();
+      bridge.finishImports();
+      return json(res, {});
+    }
+
     return notFound(res);
   }
 

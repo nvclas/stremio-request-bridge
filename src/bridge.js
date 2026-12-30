@@ -4,6 +4,7 @@ import { texts as t } from './i18n.js';
 const DEDUPE_MS = 10 * 60 * 1000; // how long a fresh request counts as "searching" before we offer the button again
 const ARM_MS = 60 * 1000; // after the first "delete" selection, how long the confirm entry stays valid
 const REMOVED_MS = 2 * 60 * 1000; // repeated confirm requests right after a delete (player probes) are not errors
+const IMPORT_CHECKS = 12;
 const FINISHED = ['completed', 'failed', 'aborted', 'cancelled', 'orphaned'];
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -269,10 +270,63 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
     return [entry(t.requested, `${running === undefined ? t.requestedSeason(season) : t.requestedMovie}\n${doneHint}`, actionUrl('wait'))];
   }
 
+  // ---- finishing imports (Sonarr) ----
+
+  // Sonarr downloads a release that it recognizes only by the id of the series, which is common for German titles, but
+  // leaves the import to a person. It says so once, and its queue and the files can take a moment to show up.
+  let importChecks = 0;
+  let importing = false;
+  async function importBlocked() {
+    const done = new Set();
+    let waiting = new Map();
+    while (importChecks-- > 0) {
+      await sleep(config.importPollMs);
+      try {
+        const { records } = await sonarr.get('/queue?pageSize=200');
+        waiting = new Map();
+        for (const row of records) {
+          const byId = (row.statusMessages || []).some(({ messages }) => messages.some((text) => text.includes('matched to series by ID')));
+          if (row.trackedDownloadState !== 'importBlocked' || !byId || done.has(row.downloadId)) continue;
+          waiting.set(row.downloadId, [...(waiting.get(row.downloadId) || []), row]);
+        }
+        for (const [downloadId, rows] of waiting) {
+          if (!(await importDownload(downloadId, rows))) continue;
+          done.add(downloadId);
+          waiting.delete(downloadId);
+        }
+      } catch (err) {
+        console.error(`import check failed: ${err.message}`);
+      }
+    }
+    for (const [row] of waiting.values()) console.warn(`import ${row.title}: left to you in Sonarr`);
+  }
+
+  // Imports what Sonarr has no objections to, and only the episodes that it asked for.
+  async function importDownload(downloadId, rows) {
+    const { seriesId, title } = rows[0];
+    const wanted = new Set(rows.map((row) => row.episodeId));
+    const found = await sonarr.get(`/manualimport?downloadId=${encodeURIComponent(downloadId)}`);
+    const files = found
+      .filter((f) => f.series?.id === seriesId && f.episodes?.length && f.episodes.every((e) => wanted.has(e.id)) && !f.rejections?.length)
+      .map(({ path, folderName, episodes, quality, languages, releaseGroup, indexerFlags, releaseType }) => (
+        { path, folderName, seriesId, episodeIds: episodes.map((e) => e.id), quality, languages, releaseGroup, indexerFlags, releaseType, downloadId }));
+    if (!files.length) return false;
+    await sonarr.post('/command', { name: 'ManualImport', importMode: 'auto', files });
+    console.log(`import ${title}: ${files.length} of ${found.length} files`);
+    return true;
+  }
+
   return {
     hasMovies: Boolean(radarr),
     hasSeries: Boolean(sonarr),
     hasKitsu: Boolean(anime),
+
+    finishImports() {
+      importChecks = IMPORT_CHECKS;
+      if (importing) return;
+      importing = true;
+      track(importBlocked().finally(() => { importing = false; }));
+    },
 
     // Resolves when every follow-up check has finished (used by the tests).
     settled: () => Promise.all([...background]),

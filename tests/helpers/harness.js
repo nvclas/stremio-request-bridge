@@ -109,6 +109,8 @@ export async function startSonarrMock() {
       return {};
     }
     if (path === '/queue/details') return state.queue;
+    if (path === '/queue') return { records: state.queue };
+    if (path === '/manualimport') return state.importable(params.get('downloadId'));
     if (path === '/command' && method === 'POST') {
       if (body.name === 'SeasonSearch' && state.packAvailable) state.queue.push({ size: 1000, sizeleft: 1000, episode: { seasonNumber: body.seasonNumber } });
       if (body.name === 'EpisodeSearch' && state.episodesAvailable) for (const _ of body.episodeIds) state.queue.push({ size: 100, sizeleft: 100, episode: { seasonNumber: 1 } });
@@ -151,6 +153,7 @@ export async function startHarness({ radarr = true, sonarr = false, aiostreams =
     SERIES_POLL_MS: '0',
     FOLLOW_UP: 'false', // tests that exercise the follow-up checks turn it on
     FOLLOW_UP_MS: '0',
+    IMPORT_POLL_MS: '0',
     ...env,
   });
   const bridge = createBridge({

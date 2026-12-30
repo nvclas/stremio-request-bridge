@@ -9,7 +9,7 @@ A Stremio addon that adds a **Request** entry to the stream list of any title yo
 
 *Illustration of the states, not a screen recording.*
 
-> Unofficial copy of [rafaellopes/stremio-request-bridge](https://github.com/rafaellopes/stremio-request-bridge) by Rafael Lopes, who made this addon. It only adds support for Kitsu ids, see [Anime](#anime), and shows its texts in German. Please use the original unless you need that.
+> Unofficial copy of [rafaellopes/stremio-request-bridge](https://github.com/rafaellopes/stremio-request-bridge) by Rafael Lopes, who made this addon. It adds support for Kitsu ids, see [Anime](#anime), finishes imports of [German titles](#german-titles) and shows its texts in German. Please use the original unless you need that.
 
 ## Why
 
@@ -89,6 +89,16 @@ Tip: set the quality profile in Radarr/Sonarr with a size limit, so a request ca
 Most anime catalogs use Kitsu ids, which Radarr and Sonarr do not know. Kitsu also counts differently: every season is a title of its own, and long shows are counted straight through. Set `AIOSTREAMS_URL` to the address of an [AIOStreams](https://github.com/Viren070/AIOStreams) instance, for example `http://aiostreams:3000`, and the addon asks it which season an episode belongs to. That needs no login.
 
 New anime are added to Sonarr with the series type *Anime*. Titles that AIOStreams cannot match get no Request entry.
+
+## German titles
+
+If a release has the German title of a series and Sonarr does not know that title, it matches the release by id, downloads it and then waits for a manual import. The addon can finish that. In Sonarr, add a **Webhook** under *Settings → Connect* with only *On Manual Interaction Required* switched on, and this address (method POST):
+
+```
+http://request-bridge:7000/<ACCESS_TOKEN>/hook/sonarr
+```
+
+It imports only the episodes that Sonarr grabbed, and only files that Sonarr has no objections to. With several instances of the addon, one webhook is enough.
 
 ## Security
 

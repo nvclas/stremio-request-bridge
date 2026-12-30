@@ -83,5 +83,6 @@ export function loadConfig(env = process.env) {
     // Sonarr loads episodes asynchronously after a series is added; these control how long we wait for them.
     seriesSettleMs: int(env.SERIES_SETTLE_MS, 4000),
     seriesPollMs: int(env.SERIES_POLL_MS, 1500),
+    importPollMs: int(env.IMPORT_POLL_MS, 5000),
   };
 }
