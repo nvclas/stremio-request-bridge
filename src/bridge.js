@@ -43,9 +43,9 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
     background.add(task);
   };
 
-  async function waitForCommand(client, command) {
+  async function waitForCommand(client, command, attempts = 60) {
     if (!command?.id) return;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < attempts; i++) {
       await sleep(config.seriesPollMs);
       const current = await client.get(`/command/${command.id}`).catch(() => null);
       if (!current || FINISHED.includes(current.status)) return;
@@ -228,20 +228,23 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
     if (unmonitored.length) await sonarr.put('/episode/monitor', { episodeIds: unmonitored.map((e) => e.id), monitored: true });
     const search = await sonarr.post('/command', { name: 'SeasonSearch', seriesId: id, seasonNumber: season });
     if (season !== wanted) markRequested(seasonKey(imdb, season)); // from now on the title is listed under its season
-    if (config.followUp) track(followUpSeason(imdb, id, season, search));
+    if (config.followUp) track(followUpSeason(imdb, id, season, search, series.seriesType === 'anime'));
   }
 
   // Sonarr's season search only grabs complete season packs. Many shows only exist as single episodes, so when the
   // season search ends with nothing queued, search the missing episodes one by one. If that also finds nothing, say so.
-  async function followUpSeason(imdb, id, season, search) {
-    await waitForCommand(sonarr, search);
+  // For anime, the season search already asks for every episode. That takes minutes, and a second round finds nothing new.
+  async function followUpSeason(imdb, id, season, search, isAnime) {
+    await waitForCommand(sonarr, search, isAnime ? 1200 : 60);
     await sleep(config.seriesSettleMs);
     if ((await seasonQueue(id, season)).length) return;
     const missing = (await sonarr.get(`/episode?seriesId=${id}`)).filter((e) => e.seasonNumber === season && e.monitored && !e.hasFile);
     if (!missing.length) return;
-    console.log(`season ${season} of ${imdb}: no season pack, searching ${missing.length} episodes one by one`);
-    await waitForCommand(sonarr, await sonarr.post('/command', { name: 'EpisodeSearch', episodeIds: missing.map((e) => e.id) }));
-    await sleep(config.seriesSettleMs);
+    if (!isAnime) {
+      console.log(`season ${season} of ${imdb}: no season pack, searching ${missing.length} episodes one by one`);
+      await waitForCommand(sonarr, await sonarr.post('/command', { name: 'EpisodeSearch', episodeIds: missing.map((e) => e.id) }));
+      await sleep(config.seriesSettleMs);
+    }
     if (!(await seasonQueue(id, season)).length) notFound.add(seasonKey(imdb, season));
   }
 

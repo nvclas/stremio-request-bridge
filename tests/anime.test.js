@@ -42,6 +42,13 @@ run('a show that is counted straight through gets the season with that episode',
   assert.deepEqual(await h.streams('series', 'kitsu:199:5'), []);
 });
 
+run('an anime is searched only once, and nothing found is reported', { env: { FOLLOW_UP: 'true' } }, async (h) => {
+  await press(h, (await h.streams('series', 'kitsu:8671:1'))[0]);
+  await h.settled();
+  assert.deepEqual(calls(h.sonarr, 'POST', '/command').map((c) => c.body.name), ['SeasonSearch']);
+  assert.match((await h.streams('series', 'kitsu:8671:1'))[0].name, /Noch nichts gefunden/);
+});
+
 run('an episode number that does not exist is not requested', {}, async (h) => {
   await press(h, (await h.streams('series', 'kitsu:199:900'))[0]);
   assert.equal(calls(h.sonarr, 'POST', '/command').length, 0);
