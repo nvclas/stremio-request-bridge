@@ -1,6 +1,6 @@
 # Stremio Request Bridge
 
-[![Image](https://github.com/nvclas/stremio-request-bridge/actions/workflows/image.yml/badge.svg)](https://github.com/nvclas/stremio-request-bridge/actions/workflows/image.yml)
+[![CI](https://github.com/rafaellopes/stremio-request-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/rafaellopes/stremio-request-bridge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A Stremio addon that adds a **Request** entry to the stream list of any title you do not have yet. Select it and the title is sent to your own Radarr (movies) or Sonarr (seasons). The same entry then shows the download progress, so the whole cycle happens inside Stremio, with no extra app and no web page to open. If nothing is found it says so, and optionally it adds a **Delete** entry for titles you already downloaded.
@@ -9,7 +9,7 @@ A Stremio addon that adds a **Request** entry to the stream list of any title yo
 
 *Illustration of the states, not a screen recording.*
 
-> This is a copy of [rafaellopes/stremio-request-bridge](https://github.com/rafaellopes/stremio-request-bridge) that also understands Kitsu ids, see [Anime](#anime). Everything else is the original.
+> Unofficial copy of [rafaellopes/stremio-request-bridge](https://github.com/rafaellopes/stremio-request-bridge) by Rafael Lopes, who made this addon. The only addition is support for Kitsu ids, see [Anime](#anime). Please use the original unless you need that.
 
 ## Why
 
@@ -28,7 +28,7 @@ It does not play anything. Pair it with the addon of your media server (for exam
 1. **Get the files**
 
    ```bash
-   git clone https://github.com/nvclas/stremio-request-bridge && cd stremio-request-bridge
+   git clone https://github.com/rafaellopes/stremio-request-bridge && cd stremio-request-bridge
    cp .env.example .env
    npm run gen-token        # prints a random secret, put it in ACCESS_TOKEN
    ```

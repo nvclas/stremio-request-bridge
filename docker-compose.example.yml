@@ -1,6 +1,6 @@
 services:
   stremio-request-bridge:
-    image: ghcr.io/nvclas/stremio-request-bridge:latest
+    image: ghcr.io/rafaellopes/stremio-request-bridge:latest
     restart: unless-stopped
     env_file: .env
     # Publish on a private interface and put an HTTPS reverse proxy in front of it
