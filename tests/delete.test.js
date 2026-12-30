@@ -27,10 +27,10 @@ test('a movie that has a file offers "delete", which only asks for confirmation'
   try {
     withFile(h);
     const [stream, confirm] = await h.streams('movie', 'tt2');
-    assert.match(stream.name, /Delete from server/);
+    assert.match(stream.name, /Vom Server löschen/);
     assert.equal(stream.url, `https://addon.example.test/${TOKEN}/do/delete/movie/tt2`);
     // Stremio does not refetch the list after the notice plays, so the confirm entry is there from the start.
-    assert.match(confirm.name, /Confirm delete/);
+    assert.match(confirm.name, /Löschen bestätigen/);
     assert.equal(confirm.url, `https://addon.example.test/${TOKEN}/do/confirm-delete/movie/tt2`);
     const res = await h.get(`/${TOKEN}/do/delete/movie/tt2`);
     assert.equal(res.headers.get('content-type'), 'video/mp4');
@@ -49,7 +49,7 @@ test('confirming deletes the file and stops monitoring so Radarr does not fetch 
     const [put] = calls(h.radarr, 'PUT', '/movie/5');
     assert.equal(put.body.monitored, false);
     const [stream] = await h.streams('movie', 'tt2');
-    assert.match(stream.name, /Download/, 'the download button is back');
+    assert.match(stream.name, /Jetzt holen/, 'the download button is back');
   } finally { await h.close(); }
 });
 
@@ -71,7 +71,7 @@ test('the first step expires after a minute', async () => {
     await h.get(`/${TOKEN}/do/confirm-delete/movie/tt2`);
     assert.equal(calls(h.radarr, 'DELETE', '/moviefile/9').length, 0);
     const [stream] = await h.streams('movie', 'tt2');
-    assert.match(stream.name, /Delete from server/);
+    assert.match(stream.name, /Vom Server löschen/);
     await h.get(`/${TOKEN}/do/confirm-delete/movie/tt2`);
     assert.equal(calls(h.radarr, 'DELETE', '/moviefile/9').length, 0, 'still needs a fresh first step');
   } finally { await h.close(); }
@@ -85,7 +85,7 @@ test('player probes (HEAD, repeated GETs) never delete on their own and never de
     await h.get(`/${TOKEN}/do/confirm-delete/movie/tt2`, { method: 'HEAD' });
     assert.equal(calls(h.radarr, 'DELETE', '/moviefile/9').length, 0, 'HEAD does not even arm');
     const [stream] = await h.streams('movie', 'tt2');
-    assert.match(stream.name, /Delete from server/);
+    assert.match(stream.name, /Vom Server löschen/);
     await h.get(`/${TOKEN}/do/delete/movie/tt2`);
     await h.get(`/${TOKEN}/do/confirm-delete/movie/tt2`);
     await h.get(`/${TOKEN}/do/confirm-delete/movie/tt2`);
@@ -108,8 +108,8 @@ test('deleting a season removes its episode files and unmonitors the episodes', 
   try {
     await seasonWithFiles(h);
     const [stream] = await h.streams('series', 'tt10:1:2');
-    assert.match(stream.name, /Delete from server/);
-    assert.match(stream.description, /season 1/);
+    assert.match(stream.name, /Vom Server löschen/);
+    assert.match(stream.description, /Staffel 1/);
     assert.equal(stream.url, `https://addon.example.test/${TOKEN}/do/delete/season/tt10/1`);
     await h.get(`/${TOKEN}/do/delete/season/tt10/1`);
     assert.equal(calls(h.sonarr, 'DELETE', '/episodefile/bulk').length, 0);
@@ -120,7 +120,7 @@ test('deleting a season removes its episode files and unmonitors the episodes', 
     assert.equal(unmonitor.body.monitored, false);
     assert.deepEqual(await h.streams('series', 'tt10:1:2').then((s) => s.map((x) => x.name)).then((n) => n.length), 1);
     const [after] = await h.streams('series', 'tt10:1:2');
-    assert.match(after.name, /Download/);
+    assert.match(after.name, /Jetzt holen/);
   } finally { await h.close(); }
 });
 

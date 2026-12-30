@@ -9,7 +9,7 @@ A Stremio addon that adds a **Request** entry to the stream list of any title yo
 
 *Illustration of the states, not a screen recording.*
 
-> Unofficial copy of [rafaellopes/stremio-request-bridge](https://github.com/rafaellopes/stremio-request-bridge) by Rafael Lopes, who made this addon. The only addition is support for Kitsu ids, see [Anime](#anime). Please use the original unless you need that.
+> Unofficial copy of [rafaellopes/stremio-request-bridge](https://github.com/rafaellopes/stremio-request-bridge) by Rafael Lopes, who made this addon. It only adds support for Kitsu ids, see [Anime](#anime), and shows its texts in German. Please use the original unless you need that.
 
 ## Why
 
@@ -76,7 +76,6 @@ All settings are environment variables. `.env.example` has the full list with co
 | `RADARR_ROOT_FOLDER`, `SONARR_ROOT_FOLDER` | first one the app reports | Where new titles are stored |
 | `RADARR_QUALITY_PROFILE`, `SONARR_QUALITY_PROFILE` | first one the app reports | Id or name of the profile |
 | `AIOSTREAMS_URL` | | Enables Kitsu ids, see [Anime](#anime) |
-| `LOCALE` | `en` | `en` or `pt` |
 | `SOURCE_NAME` | `Request` | Left column of the stream entry |
 | `ALLOW_DELETE` | `false` | Adds the two-step "Delete from server" entry for downloaded titles |
 | `FOLLOW_UP` | `true` | Check back after a request and report "nothing found yet" |

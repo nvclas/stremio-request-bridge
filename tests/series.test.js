@@ -8,8 +8,8 @@ test('a series that is not in the library offers a season button', async () => {
   const h = await startHarness({ radarr: false, sonarr: true });
   try {
     const [stream] = await h.streams('series', 'tt10:1:2');
-    assert.match(stream.name, /Download/);
-    assert.match(stream.description, /season 1/);
+    assert.match(stream.name, /Jetzt holen/);
+    assert.match(stream.description, /Staffel 1/);
     assert.equal(stream.url, `https://addon.example.test/${TOKEN}/do/season/tt10/1`);
   } finally { await h.close(); }
 });
@@ -43,7 +43,7 @@ test('season progress is reported once downloads are queued', async () => {
     await h.get(`/${TOKEN}/do/season/tt10/1`);
     h.sonarr.state.queue.push({ size: 400, sizeleft: 100, episode: { seasonNumber: 1 } });
     const [stream] = await h.streams('series', 'tt10:1:1');
-    assert.match(stream.name, /Downloading 75%/);
+    assert.match(stream.name, /Wird geladen: 75 %/);
   } finally { await h.close(); }
 });
 

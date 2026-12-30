@@ -15,7 +15,6 @@ test('accepts a minimal Radarr-only configuration and normalises URLs', () => {
   assert.equal(config.radarr.url, 'http://radarr:7878');
   assert.equal(config.sonarr, null);
   assert.equal(config.port, 7000);
-  assert.equal(config.locale, 'en');
 });
 
 test('reports every problem at once', () => {
@@ -35,7 +34,6 @@ test('requires both URL and key for a configured app', () => {
   assert.throws(() => loadConfig({ ...valid, RADARR_API_KEY: '' }), /RADARR_API_KEY/);
 });
 
-test('rejects unknown locale and bad numbers', () => {
-  assert.throws(() => loadConfig({ ...valid, LOCALE: 'xx' }), /LOCALE/);
+test('rejects bad numbers', () => {
   assert.throws(() => loadConfig({ ...valid, PORT: 'abc' }), /PORT/);
 });

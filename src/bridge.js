@@ -1,5 +1,5 @@
 import { isKitsu } from './anime.js';
-import { strings } from './i18n.js';
+import { texts as t } from './i18n.js';
 
 const DEDUPE_MS = 10 * 60 * 1000; // how long a fresh request counts as "searching" before we offer the button again
 const ARM_MS = 60 * 1000; // after the first "delete" selection, how long the confirm entry stays valid
@@ -22,7 +22,6 @@ const progress = (rows) => {
 // All the Radarr/Sonarr logic: working out what state a title is in, requesting it, and (optionally) deleting it.
 // Streams are only offered for what is actually configured.
 export function createBridge({ config, radarr, sonarr, anime = null, now = Date.now, sleep = defaultSleep }) {
-  const t = strings(config.locale);
   const doneHint = config.doneHint || t.doneHint;
   const requested = new Map(); // key -> timestamp of the last request
   const notFound = new Set(); // keys whose search came back empty (cleared when the user asks again)

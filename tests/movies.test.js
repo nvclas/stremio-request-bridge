@@ -9,7 +9,7 @@ test('a movie that is not in the library offers a download button', async () => 
   const h = await startHarness();
   try {
     const [stream] = await h.streams('movie', 'tt1');
-    assert.match(stream.name, /Download/);
+    assert.match(stream.name, /Jetzt holen/);
     assert.equal(stream.url, `https://addon.example.test/${TOKEN}/do/movie/tt1`);
     assert.equal(calls(h.radarr, 'POST', '/movie').length, 0, 'listing streams must not add anything');
   } finally { await h.close(); }
@@ -52,7 +52,7 @@ test('after a request the entry shows "requested" and the button is not offered 
   try {
     await post(h, 'movie', 'tt1');
     const [stream] = await h.streams('movie', 'tt1');
-    assert.match(stream.name, /Requested/);
+    assert.match(stream.name, /Angefordert/);
     assert.match(stream.url, /\/notice\/wait\.mp4$/);
   } finally { await h.close(); }
 });
@@ -63,8 +63,8 @@ test('a queued download reports progress', async () => {
     await post(h, 'movie', 'tt1');
     h.radarr.state.queue.push({ movieId: 1, size: 1000, sizeleft: 580 });
     const [stream] = await h.streams('movie', 'tt1');
-    assert.match(stream.name, /Downloading 42%/);
-    assert.match(stream.description, /42%/);
+    assert.match(stream.name, /Wird geladen: 42 %/);
+    assert.match(stream.description, /42 %/);
   } finally { await h.close(); }
 });
 
@@ -102,14 +102,14 @@ test('the button reappears if a request found nothing for a long time', async ()
     await post(h, 'movie', 'tt1');
     h.advance(11 * 60 * 1000);
     const [stream] = await h.streams('movie', 'tt1');
-    assert.match(stream.name, /Download/);
+    assert.match(stream.name, /Jetzt holen/);
   } finally { await h.close(); }
 });
 
-test('Portuguese locale and custom names are applied', async () => {
-  const h = await startHarness({ env: { LOCALE: 'pt', SOURCE_NAME: 'Home' } });
+test('custom names are applied', async () => {
+  const h = await startHarness({ env: { SOURCE_NAME: 'Home' } });
   try {
     const [stream] = await h.streams('movie', 'tt1');
-    assert.match(stream.name, /^Home\n⬇ Descarregar/);
+    assert.match(stream.name, /^Home\n⬇ Jetzt holen/);
   } finally { await h.close(); }
 });

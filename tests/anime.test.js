@@ -19,25 +19,25 @@ run('a season with its own Kitsu entry is requested as that season', {}, async (
   const manifest = await (await h.get(`/${TOKEN}/manifest.json`)).json();
   assert.deepEqual(manifest.idPrefixes, ['tt', 'kitsu:']);
   const [stream] = await h.streams('series', 'kitsu:8671:1');
-  assert.match(stream.description, /season 2/);
+  assert.match(stream.description, /Staffel 2/);
   assert.ok(stream.url.endsWith('/do/anime/tvdb76666/2'));
   await press(h, stream);
   assert.equal(calls(h.sonarr, 'POST', '/series')[0].body.seriesType, 'anime');
   assert.deepEqual(calls(h.sonarr, 'PUT', '/episode/monitor')[0].body.episodeIds, [4, 5]);
   assert.equal(calls(h.sonarr, 'POST', '/command')[0].body.seasonNumber, 2);
-  assert.match((await h.streams('series', 'kitsu:8671:1'))[0].name, /Requested/);
+  assert.match((await h.streams('series', 'kitsu:8671:1'))[0].name, /Angefordert/);
 });
 
 run('a show that is counted straight through gets the season with that episode', {}, async (h) => {
   const [stream] = await h.streams('series', 'kitsu:199:5');
-  assert.match(stream.description, /episode 5/);
+  assert.match(stream.description, /Folge 5/);
   assert.ok(stream.url.endsWith('/do/anime/tvdb76666/e5'));
   await press(h, stream);
   await press(h, stream); // players ask twice
   assert.equal(calls(h.sonarr, 'POST', '/command').length, 1);
   assert.equal(calls(h.sonarr, 'POST', '/command')[0].body.seasonNumber, 2);
-  assert.match((await h.streams('series', 'kitsu:199:5'))[0].name, /Requested/);
-  assert.match((await h.streams('series', 'kitsu:199:1'))[0].description, /season 1/, 'the first season was not requested');
+  assert.match((await h.streams('series', 'kitsu:199:5'))[0].name, /Angefordert/);
+  assert.match((await h.streams('series', 'kitsu:199:1'))[0].description, /Staffel 1/, 'the first season was not requested');
   h.sonarr.state.episodes[4].hasFile = true;
   assert.deepEqual(await h.streams('series', 'kitsu:199:5'), []);
 });

@@ -56,7 +56,7 @@ export function createServer({ config, bridge, now = Date.now }) {
 
   // Short MP4 shown by the player when the user selects an action entry. Supports Range, which players rely on.
   async function sendNotice(req, res, name, status = 200) {
-    const data = await readFile(`${NOTICES_DIR}${config.locale}/${name}.mp4`);
+    const data = await readFile(`${NOTICES_DIR}${name}.mp4`);
     let start = 0;
     let end = data.length - 1;
     let code = status;

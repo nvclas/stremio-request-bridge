@@ -49,8 +49,6 @@ export function loadConfig(env = process.env) {
   const publicUrl = env.PUBLIC_URL ? stripSlash(env.PUBLIC_URL) : '';
   if (!/^https?:\/\//.test(publicUrl)) problems.push('PUBLIC_URL must be the address your players use to reach this addon, e.g. https://addon.example.com');
 
-  const locale = env.LOCALE || 'en';
-  if (!['en', 'pt'].includes(locale)) problems.push('LOCALE must be "en" or "pt"');
 
   const port = int(env.PORT, 7000);
   const rateLimitPerMinute = int(env.RATE_LIMIT_PER_MINUTE, 20);
@@ -68,7 +66,6 @@ export function loadConfig(env = process.env) {
     token,
     tokenDigest: createHash('sha256').update(token).digest(),
     trustProxy: bool(env.TRUST_PROXY),
-    locale,
     addonName: env.ADDON_NAME || 'Request Bridge',
     sourceName: env.SOURCE_NAME || 'Request',
     doneHint: env.DONE_HINT || undefined,

@@ -26,7 +26,7 @@ test('when the season search grabs nothing, the missing episodes are searched on
     const [, episodeSearch] = calls(h.sonarr, 'POST', '/command');
     assert.deepEqual(episodeSearch.body.episodeIds, [1, 2, 3]);
     const [stream] = await h.streams('series', 'tt10:1:1');
-    assert.match(stream.name, /Downloading/, 'the episodes are now in the queue');
+    assert.match(stream.name, /Wird geladen/, 'the episodes are now in the queue');
   } finally { await h.close(); }
 });
 
@@ -36,8 +36,8 @@ test('when nothing is found at all, the entry says so and offers to search again
     await h.get(`/${TOKEN}/do/season/tt10/1`);
     await h.settled();
     const [stream] = await h.streams('series', 'tt10:1:1');
-    assert.match(stream.name, /Nothing found yet/);
-    assert.match(stream.description, /monitored/);
+    assert.match(stream.name, /Noch nichts gefunden/);
+    assert.match(stream.description, /automatisch/);
     assert.equal(stream.url, `https://addon.example.test/${TOKEN}/do/season/tt10/1`, 'the same action URL retries');
     // Retrying works even though the request is still inside the 10 minute window.
     await h.get(`/${TOKEN}/do/season/tt10/1`);
@@ -51,7 +51,7 @@ test('season progress is read from the queue row even without the embedded episo
     await h.get(`/${TOKEN}/do/season/tt10/1`);
     h.sonarr.state.queue.push({ size: 200, sizeleft: 100, seasonNumber: 1 });
     const [stream] = await h.streams('series', 'tt10:1:1');
-    assert.match(stream.name, /Downloading 50%/);
+    assert.match(stream.name, /Wird geladen: 50 %/);
     assert.ok(calls(h.sonarr, 'GET', '/queue/details').every((c) => c.query.includes('includeEpisode=true')));
   } finally { await h.close(); }
 });
@@ -62,7 +62,7 @@ test('a movie request that finds nothing is reported after the follow-up check',
     await h.get(`/${TOKEN}/do/movie/tt1`);
     await h.settled();
     const [stream] = await h.streams('movie', 'tt1');
-    assert.match(stream.name, /Nothing found yet/);
+    assert.match(stream.name, /Noch nichts gefunden/);
   } finally { await h.close(); }
 });
 
@@ -73,6 +73,6 @@ test('a movie request that was picked up is not reported as missing', async () =
     await h.get(`/${TOKEN}/do/movie/tt1`);
     await h.settled();
     const [stream] = await h.streams('movie', 'tt1');
-    assert.match(stream.name, /Downloading/);
+    assert.match(stream.name, /Wird geladen/);
   } finally { await h.close(); }
 });
