@@ -1,6 +1,6 @@
 # Stremio Request Bridge
 
-[![CI](https://github.com/rafaellopes/stremio-request-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/rafaellopes/stremio-request-bridge/actions/workflows/ci.yml)
+[![Image](https://github.com/nvclas/stremio-request-bridge/actions/workflows/image.yml/badge.svg)](https://github.com/nvclas/stremio-request-bridge/actions/workflows/image.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A Stremio addon that adds a **Request** entry to the stream list of any title you do not have yet. Select it and the title is sent to your own Radarr (movies) or Sonarr (seasons). The same entry then shows the download progress, so the whole cycle happens inside Stremio, with no extra app and no web page to open. If nothing is found it says so, and optionally it adds a **Delete** entry for titles you already downloaded.
@@ -8,6 +8,8 @@ A Stremio addon that adds a **Request** entry to the stream list of any title yo
 ![The stream entry going from Request, to Requested, to Downloading, to ready to play](docs/demo.gif)
 
 *Illustration of the states, not a screen recording.*
+
+> This is a copy of [rafaellopes/stremio-request-bridge](https://github.com/rafaellopes/stremio-request-bridge) that also understands Kitsu ids, see [Anime](#anime). Everything else is the original.
 
 ## Why
 
@@ -26,7 +28,7 @@ It does not play anything. Pair it with the addon of your media server (for exam
 1. **Get the files**
 
    ```bash
-   git clone https://github.com/rafaellopes/stremio-request-bridge && cd stremio-request-bridge
+   git clone https://github.com/nvclas/stremio-request-bridge && cd stremio-request-bridge
    cp .env.example .env
    npm run gen-token        # prints a random secret, put it in ACCESS_TOKEN
    ```
@@ -73,6 +75,7 @@ All settings are environment variables. `.env.example` has the full list with co
 | `SONARR_URL`, `SONARR_API_KEY` | | Enables series (requests a whole season) |
 | `RADARR_ROOT_FOLDER`, `SONARR_ROOT_FOLDER` | first one the app reports | Where new titles are stored |
 | `RADARR_QUALITY_PROFILE`, `SONARR_QUALITY_PROFILE` | first one the app reports | Id or name of the profile |
+| `AIOSTREAMS_URL` | | Enables Kitsu ids, see [Anime](#anime) |
 | `LOCALE` | `en` | `en` or `pt` |
 | `SOURCE_NAME` | `Request` | Left column of the stream entry |
 | `ALLOW_DELETE` | `false` | Adds the two-step "Delete from server" entry for downloaded titles |
@@ -81,6 +84,12 @@ All settings are environment variables. `.env.example` has the full list with co
 | `GLOBAL_LIMIT_PER_HOUR` | `60` | Requests across all clients, `0` disables |
 
 Tip: set the quality profile in Radarr/Sonarr with a size limit, so a request can never pick an enormous release.
+
+## Anime
+
+Most anime catalogs use Kitsu ids, which Radarr and Sonarr do not know. Kitsu also counts differently: every season is a title of its own, and long shows are counted straight through. Set `AIOSTREAMS_URL` to the address of an [AIOStreams](https://github.com/Viren070/AIOStreams) instance, for example `http://aiostreams:3000`, and the addon asks it which season an episode belongs to. That needs no login.
+
+New anime are added to Sonarr with the series type *Anime*. Titles that AIOStreams cannot match get no Request entry.
 
 ## Security
 
@@ -98,7 +107,7 @@ The addon needs no access to your media files, only to the Radarr/Sonarr API. Wi
 
 ## Limitations
 
-- Movies and TV series that have an IMDb id (what Stremio uses). Series are requested one season at a time.
+- Movies and TV series that have an IMDb id (what Stremio uses), and anime with a Kitsu id. Series are requested one season at a time.
 - Developed against Radarr v6 and Sonarr v4 (API v3). Other versions are untested.
 - No web interface and no per-user permissions: whoever has the manifest URL can request.
 - It reports progress from Radarr/Sonarr when the title page opens, it does not push updates.
