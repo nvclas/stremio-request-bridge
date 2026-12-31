@@ -69,6 +69,7 @@ Treat that address like a password. Anyone who has it can request titles.
 | `RADARR_QUALITY_PROFILE`, `SONARR_QUALITY_PROFILE` | first one | Name or id of the profile for new titles |
 | `RADARR_ROOT_FOLDER`, `SONARR_ROOT_FOLDER` | first one | Folder for new titles |
 | `WANTED_LANGUAGE` | | See [Your language](#your-language) |
+| `SEARCH_AGAIN_MINUTES` | `10` | See [Your language](#your-language) |
 | `AIOSTREAMS_URL` | | See [Anime](#anime) |
 | `ADDON_NAME`, `SOURCE_NAME` | `Request Bridge`, `Request` | Name of the addon and of its entries |
 | `ALLOW_DELETE` | `false` | Adds entries that delete a downloaded movie or season, in two steps |
@@ -84,7 +85,7 @@ With `WANTED_LANGUAGE: German`, titles that exist only in other languages get an
 
 - The profile has to prefer that language and allow upgrades. Otherwise a search changes nothing.
 - The existing file stays until Radarr or Sonarr has imported a better one.
-- Each title, or season of a series, is searched at most once a day to save queries at your indexers.
+- After a search, the entry pauses for 10 minutes. If your indexers allow only a few queries a day, set `SEARCH_AGAIN_MINUTES` higher, for example to `1440` for a day. `0` turns the pause off.
 
 ### Anime
 

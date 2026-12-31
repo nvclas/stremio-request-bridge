@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, TOKEN } from './helpers/harness.js';
 
-const env = { WANTED_LANGUAGE: 'german', FOLLOW_UP: 'true' };
+const env = { WANTED_LANGUAGE: 'german', FOLLOW_UP: 'true', SEARCH_AGAIN_MINUTES: '1440' };
 const names = (...list) => list.map((name) => ({ name }));
 const searches = (mock) => mock.calls.filter((c) => c.method === 'POST' && c.path === '/command').map((c) => c.body);
 const HOUR = 3_600_000;
@@ -29,7 +29,7 @@ const season = async (h, ...languages) => {
   h.advance(HOUR);
 };
 
-run('a movie in another language can be searched again, once a day', { env: { ...env, FOLLOW_UP: 'false' } }, async (h) => {
+run('a movie in another language can be searched again after a pause', { env: { ...env, FOLLOW_UP: 'false' } }, async (h) => {
   const it = movie(h, ['English', 'Japanese']);
   const [offer] = await h.streams('movie', 'tt1');
   assert.match(offer.name, /Auf Deutsch suchen/);
@@ -50,6 +50,19 @@ run('a movie in another language can be searched again, once a day', { env: { ..
   h.advance(24 * HOUR);
   await h.get(new URL((await h.streams('movie', 'tt1'))[0].url).pathname);
   assert.equal(searches(h.radarr).length, 2);
+});
+
+run('the pause is 10 minutes by default', { env: { WANTED_LANGUAGE: 'German' } }, async (h) => {
+  movie(h, ['English'], { lastSearchTime: new Date(1_000_000).toISOString() });
+  h.advance(9 * 60_000);
+  assert.match((await h.streams('movie', 'tt1'))[0].name, /Noch nicht auf Deutsch/);
+  h.advance(2 * 60_000);
+  assert.match((await h.streams('movie', 'tt1'))[0].name, /Auf Deutsch suchen/);
+});
+
+run('without a pause the search is always offered', { env: { WANTED_LANGUAGE: 'German', SEARCH_AGAIN_MINUTES: '0' } }, async (h) => {
+  movie(h, ['English'], { lastSearchTime: new Date(1_000_000).toISOString() });
+  assert.match((await h.streams('movie', 'tt1'))[0].name, /Auf Deutsch suchen/);
 });
 
 run('a better version on its way is shown as a download', { env }, async (h) => {
@@ -86,7 +99,7 @@ run('only episodes in another language are offered and searched', { radarr: fals
   assert.deepEqual(searches(h.sonarr), [{ name: 'SeasonSearch', seriesId: 1, seasonNumber: 1 }, { name: 'EpisodeSearch', episodeIds: [1, 3] }]);
 });
 
-run('a season is searched once a day, unless an episode is missing', { radarr: false, sonarr: true, env }, async (h) => {
+run('a season pauses after a search, unless an episode is missing', { radarr: false, sonarr: true, env }, async (h) => {
   await season(h, ['English'], ['English'], ['English']);
   const [first, , third] = h.sonarr.state.episodes;
   first.lastSearchTime = new Date(1_000_000).toISOString();

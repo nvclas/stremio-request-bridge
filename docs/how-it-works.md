@@ -40,10 +40,10 @@ Each time a title page opens, the bridge asks Radarr/Sonarr and shows exactly on
 | downloading | the title has rows in `/queue/details` | `Downloading NN%` |
 | requested | requested through this addon in the last 10 minutes | `Requested` |
 | nothing found | the follow-up check after a request found nothing queued | `Nothing found yet`, selecting it searches again |
-| other language | `WANTED_LANGUAGE` is set and the file lacks it | `Search in ...`, or a note if the last search was less than a day ago |
+| other language | `WANTED_LANGUAGE` is set and the file lacks it | `Search in ...`, or a note if the last search was only minutes ago (`SEARCH_AGAIN_MINUTES`) |
 | new | none of the above | `Download` button |
 
-Nothing is stored: state comes from the apps, apart from a small in-memory list of recent requests. Radarr and Sonarr also remember when they last searched for a title, which is how the daily limit survives a restart.
+Nothing is stored: state comes from the apps, apart from a small in-memory list of recent requests. Radarr and Sonarr also remember when they last searched for a title, which is how the pause between searches survives a restart.
 
 ## Problems worth knowing about
 

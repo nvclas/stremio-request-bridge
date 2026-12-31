@@ -52,8 +52,9 @@ export function loadConfig(env = process.env) {
 
   const port = int(env.PORT, 7000);
   const rateLimitPerMinute = int(env.RATE_LIMIT_PER_MINUTE, 20);
+  const searchAgainMinutes = int(env.SEARCH_AGAIN_MINUTES, 10);
   const globalLimitPerHour = int(env.GLOBAL_LIMIT_PER_HOUR, 60);
-  for (const [name, value] of [['PORT', port], ['RATE_LIMIT_PER_MINUTE', rateLimitPerMinute], ['GLOBAL_LIMIT_PER_HOUR', globalLimitPerHour], ['FOLLOW_UP_MS', int(env.FOLLOW_UP_MS, 90_000)]]) {
+  for (const [name, value] of [['PORT', port], ['RATE_LIMIT_PER_MINUTE', rateLimitPerMinute], ['GLOBAL_LIMIT_PER_HOUR', globalLimitPerHour], ['SEARCH_AGAIN_MINUTES', searchAgainMinutes], ['FOLLOW_UP_MS', int(env.FOLLOW_UP_MS, 90_000)]]) {
     if (Number.isNaN(value)) problems.push(`${name} must be a non-negative integer`);
   }
 
@@ -72,6 +73,8 @@ export function loadConfig(env = process.env) {
     minimumAvailability: env.MIN_AVAILABILITY || 'released',
     // Offer another search when an existing file lacks this language, given by its English name as in Radarr and Sonarr.
     wantedLanguage: env.WANTED_LANGUAGE?.trim() || undefined,
+    // How long to wait before that search is offered again. Radarr and Sonarr know when they last searched.
+    searchAgainMs: searchAgainMinutes * 60_000,
     allowDelete: bool(env.ALLOW_DELETE),
     // After a request, check back later and tell the user when nothing was found (instead of staying on "requested").
     followUp: env.FOLLOW_UP === undefined || env.FOLLOW_UP === '' ? true : bool(env.FOLLOW_UP),

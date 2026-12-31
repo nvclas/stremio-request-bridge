@@ -4,7 +4,6 @@ import { texts as t } from './i18n.js';
 const DEDUPE_MS = 10 * 60 * 1000; // how long a fresh request counts as "searching" before we offer the button again
 const ARM_MS = 60 * 1000; // after the first "delete" selection, how long the confirm entry stays valid
 const REMOVED_MS = 2 * 60 * 1000; // repeated confirm requests right after a delete (player probes) are not errors
-const SEARCH_AGAIN_MS = 24 * 60 * 60 * 1000; // searches for a better language cost indexer queries, so only once a day
 const IMPORT_CHECKS = 12;
 const FINISHED = ['completed', 'failed', 'aborted', 'cancelled', 'orphaned'];
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -47,7 +46,7 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
     return names.length && !names.some((name) => name.toLowerCase() === wanted) ? names : undefined;
   };
   // Radarr and Sonarr remember the last search, so this survives a restart and counts for all instances of the addon.
-  const searchedToday = ({ lastSearchTime }) => Boolean(lastSearchTime) && now() - Date.parse(lastSearchTime) < SEARCH_AGAIN_MS;
+  const searchedRecently = ({ lastSearchTime }) => Boolean(lastSearchTime) && now() - Date.parse(lastSearchTime) < config.searchAgainMs;
 
   // Follow-ups run after the player already got its notice. A failure there is logged, never thrown at the user.
   const track = (promise) => {
@@ -107,7 +106,7 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
 
   function otherLanguageState(key, searched) {
     if (wasRequestedRecently(key) && !notFound.has(key)) return 'requested';
-    return searched.some(searchedToday) ? 'searched' : 'otherlanguage';
+    return searched.some(searchedRecently) ? 'searched' : 'otherlanguage';
   }
 
   const otherLanguageEntry = (state, others, detail, url, actionUrl) => (state === 'searched'
@@ -135,7 +134,7 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
     if (!movie) throw new Error('movie not found');
     // Duplicate clicks are filtered before we get here, so "requested" (no file, nothing queued) is safe to act on.
     if (state === 'have' || state === 'downloading') return;
-    if (movie.movieFile && searchedToday(movie)) return;
+    if (movie.movieFile && searchedRecently(movie)) return;
     if (movie.id) {
       // Known to Radarr but nothing queued, and no file or one in another language: monitor it and search again.
       const { movieFile, ...rest } = movie;
@@ -268,7 +267,7 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
     const episodes = (await sonarr.get(`/episode?seriesId=${id}`)).filter((e) => e.seasonNumber === season);
     const foreign = await inOtherLanguage(id, episodes);
     const missing = episodes.some((e) => !e.hasFile && !(Date.parse(e.airDateUtc) > now()));
-    if (!missing && foreign.some(({ episode }) => searchedToday(episode))) return;
+    if (!missing && foreign.some(({ episode }) => searchedRecently(episode))) return;
     const unmonitored = episodes.filter((e) => !e.monitored);
     if (unmonitored.length) await sonarr.put('/episode/monitor', { episodeIds: unmonitored.map((e) => e.id), monitored: true });
     const search = await sonarr.post('/command', { name: 'SeasonSearch', seriesId: id, seasonNumber: season });

@@ -35,7 +35,7 @@ export const texts = {
   otherLanguageMovie: (names) => `Vorhanden: ${languages(names)}. Anklicken, um noch einmal zu suchen. Die vorhandene Version bleibt, bis es eine bessere gibt.`,
   otherLanguageSeason: (names, n) => `Vorhanden: ${languages(names)}. Anklicken, um Staffel ${n} noch einmal zu suchen. Das Vorhandene bleibt, bis es etwas Besseres gibt.`,
   searched: (wanted) => `🔎 Noch nicht auf ${language(wanted)}`,
-  searchedDetail: (names) => `Vorhanden: ${languages(names)}. Heute wurde schon gesucht, morgen geht es wieder. Kommt vorher etwas Passendes heraus, wird es automatisch geholt.`,
+  searchedDetail: (names) => `Vorhanden: ${languages(names)}. Vor Kurzem wurde schon gesucht. Kommt etwas Passendes heraus, wird es automatisch geholt.`,
   remove: '🗑 Vom Server löschen',
   removeMovie: 'Schritt 1 von 2. Noch wird nichts gelöscht: Wähle danach unten „Löschen bestätigen“.',
   removeSeason: (n) => `Schritt 1 von 2 für Staffel ${n}. Noch wird nichts gelöscht: Wähle danach unten „Löschen bestätigen“.`,
