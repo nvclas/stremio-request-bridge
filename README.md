@@ -1,49 +1,48 @@
 # Stremio Request Bridge
 
-[![CI](https://github.com/rafaellopes/stremio-request-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/rafaellopes/stremio-request-bridge/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+Request movies and series from inside Stremio. If a title is missing, the stream list shows an entry that sends it to your Radarr or Sonarr. The same entry then shows the progress.
 
-A Stremio addon that adds a **Request** entry to the stream list of any title you do not have yet. Select it and the title is sent to your own Radarr (movies) or Sonarr (seasons). The same entry then shows the download progress, so the whole cycle happens inside Stremio, with no extra app and no web page to open. If nothing is found it says so, and optionally it adds a **Delete** entry for titles you already downloaded.
+> [!NOTE]
+> Unofficial copy of [rafaellopes/stremio-request-bridge](https://github.com/rafaellopes/stremio-request-bridge) by Rafael Lopes, who made this addon. This copy adds [anime](#anime), [searching again for your language](#your-language) and [finishing blocked imports](#blocked-imports), and its texts in Stremio are **German**. If you need none of that, use the original.
 
-![The stream entry going from Request, to Requested, to Downloading, to ready to play](docs/demo.gif)
+| Entry in Stremio | Meaning |
+|---|---|
+| ⬇ Jetzt holen | Not there yet. Select it to request the movie or the whole season |
+| ⏳ Angefordert | Radarr or Sonarr is searching |
+| ⏳ Wird geladen: 42 % | Downloading |
+| ⚠ Noch nichts gefunden | No release yet. Select it to search again |
+| 🔁 Auf Deutsch suchen | There, but not in your language ([optional](#your-language)) |
 
-*Illustration of the states, not a screen recording.*
-
-> Unofficial copy of [rafaellopes/stremio-request-bridge](https://github.com/rafaellopes/stremio-request-bridge) by Rafael Lopes, who made this addon. It adds support for Kitsu ids, see [Anime](#anime), finishes imports of [German titles](#german-titles) and shows its texts in German. Please use the original unless you need that.
-
-## Why
-
-Stremio addons have no interface of their own. They can only answer "which streams exist for this title?". This project uses that one hook for a second job: one of the streams it returns is not a video, it is a button. Selecting it makes Stremio open a URL, and the URL triggers the request. [How it works](docs/how-it-works.md) explains the trick and the problems it brings.
-
-It does not play anything. Pair it with the addon of your media server (for example Jellio, a Jellyfin plugin that exposes your library to Stremio) so the finished file appears in the same list.
-
-## What you need
-
-- Radarr and/or Sonarr already running and configured with a download client and indexers.
-- Somewhere to run a small container (it has no dependencies and uses very little memory).
-- An HTTPS address for it. Stremio on TVs and phones refuses plain http addons. A reverse proxy such as Caddy or nginx is enough.
+Selecting an entry plays a short notice, because Stremio expects a video. Open the title again to see the new state. Finished titles have no entry: the addon does not play anything, so you also need one that offers your own files, such as the addon of your media server.
 
 ## Quick start
 
-1. **Get the files**
+You need Docker, Radarr and/or Sonarr, and a domain with HTTPS, because Stremio on TVs and phones refuses plain HTTP.
 
-   ```bash
-   git clone https://github.com/rafaellopes/stremio-request-bridge && cd stremio-request-bridge
-   cp .env.example .env
-   npm run gen-token        # prints a random secret, put it in ACCESS_TOKEN
+1. Save this as `compose.yaml` and fill in your values. Leave out Radarr or Sonarr if you use only one.
+
+   ```yaml
+   services:
+     request-bridge:
+       image: ghcr.io/nvclas/stremio-request-bridge:latest
+       container_name: request-bridge
+       restart: unless-stopped
+       environment:
+         PUBLIC_URL: https://request.example.com
+         ACCESS_TOKEN: change-me # openssl rand -hex 24
+         RADARR_URL: http://radarr:7878
+         RADARR_API_KEY: change-me
+         SONARR_URL: http://sonarr:8989
+         SONARR_API_KEY: change-me
+       ports:
+         - "127.0.0.1:7000:7000"
    ```
 
-2. **Edit `.env`.** The required values are `PUBLIC_URL`, `ACCESS_TOKEN` and the URL and API key of Radarr and/or Sonarr. Everything else has a default (see [Configuration](#configuration)).
+   The names `radarr` and `sonarr` work if all containers share a Docker network. Otherwise use the IP address of the server.
 
-3. **Start it**
+2. Start it with `docker compose up -d`.
 
-   ```bash
-   docker compose -f docker-compose.example.yml up -d
-   ```
-
-   Or without Docker: `node src/index.js` (Node 20 or newer, no `npm install` needed).
-
-4. **Put HTTPS in front of it.** With Caddy, this is the whole config:
+3. Point your reverse proxy at port 7000. With Caddy:
 
    ```
    request.example.com {
@@ -51,95 +50,75 @@ It does not play anything. Pair it with the addon of your media server (for exam
    }
    ```
 
-   Set `TRUST_PROXY=true` so rate limits see the real client address.
-
-5. **Install it in Stremio.** Open `web.stremio.com`, go to Addons, choose Add addon and paste:
+4. Add this address as an addon in Stremio:
 
    ```
    https://request.example.com/<ACCESS_TOKEN>/manifest.json
    ```
 
-   Addons live in your Stremio account, so your TV and phone pick it up on their next start.
+Treat that address like a password. Anyone who has it can request titles.
 
-Open any title you do not have: a **Request** entry appears. Select it, wait for the 4 second notice, then reopen the title to watch the percentage.
-
-## Configuration
-
-All settings are environment variables. `.env.example` has the full list with comments.
+## Settings
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PUBLIC_URL` | required | Address players use to reach the addon |
-| `ACCESS_TOKEN` | required | Secret path segment, 16+ characters |
-| `RADARR_URL`, `RADARR_API_KEY` | | Enables movies |
-| `SONARR_URL`, `SONARR_API_KEY` | | Enables series (requests a whole season) |
-| `RADARR_ROOT_FOLDER`, `SONARR_ROOT_FOLDER` | first one the app reports | Where new titles are stored |
-| `RADARR_QUALITY_PROFILE`, `SONARR_QUALITY_PROFILE` | first one the app reports | Id or name of the profile |
-| `AIOSTREAMS_URL` | | Enables Kitsu ids, see [Anime](#anime) |
-| `SOURCE_NAME` | `Request` | Left column of the stream entry |
-| `ALLOW_DELETE` | `false` | Adds the two-step "Delete from server" entry for downloaded titles |
-| `FOLLOW_UP` | `true` | Check back after a request and report "nothing found yet" |
-| `RATE_LIMIT_PER_MINUTE` | `20` | Requests per client address, `0` disables |
-| `GLOBAL_LIMIT_PER_HOUR` | `60` | Requests across all clients, `0` disables |
+| `PUBLIC_URL` | required | Address under which players reach the addon |
+| `ACCESS_TOKEN` | required | Secret part of the address, at least 16 characters |
+| `RADARR_URL`, `RADARR_API_KEY` | | Turns on movies |
+| `SONARR_URL`, `SONARR_API_KEY` | | Turns on series |
+| `RADARR_QUALITY_PROFILE`, `SONARR_QUALITY_PROFILE` | first one | Name or id of the profile for new titles |
+| `RADARR_ROOT_FOLDER`, `SONARR_ROOT_FOLDER` | first one | Folder for new titles |
+| `WANTED_LANGUAGE` | | See [Your language](#your-language) |
+| `AIOSTREAMS_URL` | | See [Anime](#anime) |
+| `ADDON_NAME`, `SOURCE_NAME` | `Request Bridge`, `Request` | Name of the addon and of its entries |
+| `ALLOW_DELETE` | `false` | Adds entries that delete a downloaded movie or season, in two steps |
+| `TRUST_PROXY` | `false` | Set to `true` behind a reverse proxy, so that the limit per client works |
 
-Tip: set the quality profile in Radarr/Sonarr with a size limit, so a request can never pick an enormous release.
+[`.env.example`](.env.example) lists the rest, such as rate limits.
 
-## Anime
+The quality profile decides what gets downloaded. Give it a size limit, or a request may fetch a huge file.
 
-Most anime catalogs use Kitsu ids, which Radarr and Sonarr do not know. Kitsu also counts differently: every season is a title of its own, and long shows are counted straight through. Set `AIOSTREAMS_URL` to the address of an [AIOStreams](https://github.com/Viren070/AIOStreams) instance, for example `http://aiostreams:3000`, and the addon asks it which season an episode belongs to. That needs no login.
+### Your language
 
-New anime are added to Sonarr with the series type *Anime*. Titles that AIOStreams cannot match get no Request entry.
+With `WANTED_LANGUAGE: German`, titles that exist only in other languages get an entry to search again. Use the English name of the language, as in Radarr and Sonarr.
 
-## German titles
+- The profile has to prefer that language and allow upgrades. Otherwise a search changes nothing.
+- The existing file stays until Radarr or Sonarr has imported a better one.
+- Each title, or season of a series, is searched at most once a day to save queries at your indexers.
 
-If a release has the German title of a series and Sonarr does not know that title, it matches the release by id, downloads it and then waits for a manual import. The addon can finish that. In Sonarr, add a **Webhook** under *Settings → Connect* with only *On Manual Interaction Required* switched on, and this address (method POST):
+### Anime
+
+Most anime catalogs use Kitsu ids, which Radarr and Sonarr do not know. Set `AIOSTREAMS_URL` to an [AIOStreams](https://github.com/Viren070/AIOStreams) instance, for example `http://aiostreams:3000`, to translate them. No login is needed. Anime that AIOStreams cannot match get no entry.
+
+### Blocked imports
+
+If Sonarr does not know the translated title of a release, it may download it but leave the import to you. The addon can finish that. In Sonarr, add a webhook under *Settings → Connect* with only *On Manual Interaction Required* enabled, the method POST and this address:
 
 ```
 http://request-bridge:7000/<ACCESS_TOKEN>/hook/sonarr
 ```
 
-It imports only the episodes that Sonarr grabbed, and only files that Sonarr has no objections to. With several instances of the addon, one webhook is enough.
+Only episodes that Sonarr asked for are imported, and only files it has no other objections to.
 
-## Security
+## Good to know
 
-The request URL is a plain `GET`, because that is all a player can call. That means anyone who knows the address can trigger requests, so:
+- Series are requested one season at a time.
+- There are no user accounts. For different profiles, run one container for each.
+- Requests are rate limited, and repeating one within 10 minutes does nothing.
+- Tested with Radarr 6 and Sonarr 4.
+- You are responsible for what you download.
 
-- Every route except `/healthz` lives under `/<ACCESS_TOKEN>/`. A wrong token gets the same 404 as any unknown path. Treat the manifest URL like a password and do not share screenshots of it.
-- Only a real `GET` triggers a request. `HEAD`, range requests and anything else get the notice video without side effects.
-- Repeating the same request within 10 minutes does nothing (players often retry).
-- Requests are rate limited per client and globally.
-- Ids are validated before anything reaches Radarr/Sonarr.
-- Deleting is off by default (`ALLOW_DELETE`). When on, it takes two different URLs: the first only arms, and only the second one, which is listed next to it but only works for a minute after the first, deletes. Probes never delete, and a repeat right after a delete is harmless.
-- The container runs as a non-root user and holds the Radarr/Sonarr keys only in its environment.
-
-The addon needs no access to your media files, only to the Radarr/Sonarr API. Without `ALLOW_DELETE` it can only add, monitor and search.
-
-## Limitations
-
-- Movies and TV series that have an IMDb id (what Stremio uses), and anime with a Kitsu id. Series are requested one season at a time.
-- Developed against Radarr v6 and Sonarr v4 (API v3). Other versions are untested.
-- No web interface and no per-user permissions: whoever has the manifest URL can request.
-- It reports progress from Radarr/Sonarr when the title page opens, it does not push updates.
-- "Nothing found yet" is a check made once, a minute or two after the request. The title stays monitored, so Radarr/Sonarr still grab it later if a release appears.
-- Deleting a season removes all its downloaded episodes and stops monitoring them. It does not remove the series from Sonarr.
-
-## Related projects
-
-[Jellyseerr / Seerr](https://github.com/Fallenbagel/jellyseerr) are full request managers with their own web app, accounts and approval flows. This is the opposite trade: no interface at all, the request button lives in Stremio.
-
-## Responsible use
-
-This project only talks to Radarr and Sonarr. What they download is decided by your own configuration, and you are responsible for making sure you are allowed to obtain and use that content. The examples here use public domain films.
+[How it works](docs/how-it-works.md) explains the details and the security model.
 
 ## Development
 
-```bash
-npm test          # 45 tests, no dependencies, runs against in-memory Radarr/Sonarr mocks
-npm run notices   # regenerate the notice videos (needs ffmpeg with drawtext)
-```
+Needs Node 20 or newer and has no dependencies.
 
-The tests start the real HTTP server against small fake Radarr and Sonarr APIs, so they cover the request flow end to end.
+```bash
+npm test
+npm start
+```
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), © Rafael Lopes

@@ -4,6 +4,7 @@ import { texts as t } from './i18n.js';
 const DEDUPE_MS = 10 * 60 * 1000; // how long a fresh request counts as "searching" before we offer the button again
 const ARM_MS = 60 * 1000; // after the first "delete" selection, how long the confirm entry stays valid
 const REMOVED_MS = 2 * 60 * 1000; // repeated confirm requests right after a delete (player probes) are not errors
+const SEARCH_AGAIN_MS = 24 * 60 * 60 * 1000; // searches for a better language cost indexer queries, so only once a day
 const IMPORT_CHECKS = 12;
 const FINISHED = ['completed', 'failed', 'aborted', 'cancelled', 'orphaned'];
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -37,6 +38,16 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
   const markRequested = (key) => { prune(requested, DEDUPE_MS); requested.set(key, now()); };
   const wasRequestedRecently = (key) => requested.has(key) && now() - requested.get(key) < DEDUPE_MS;
   const isArmed = (key) => armed.has(key) && now() - armed.get(key) < ARM_MS;
+
+  // The languages of a file that lacks the wanted one. Nothing if it has it, or if nobody knows what the file has.
+  const otherLanguages = (file) => {
+    if (!config.wantedLanguage) return undefined;
+    const names = (file?.languages || []).map((l) => l.name).filter((name) => !['Unknown', 'Original'].includes(name));
+    const wanted = config.wantedLanguage.toLowerCase();
+    return names.length && !names.some((name) => name.toLowerCase() === wanted) ? names : undefined;
+  };
+  // Radarr and Sonarr remember the last search, so this survives a restart and counts for all instances of the addon.
+  const searchedToday = ({ lastSearchTime }) => Boolean(lastSearchTime) && now() - Date.parse(lastSearchTime) < SEARCH_AGAIN_MS;
 
   // Follow-ups run after the player already got its notice. A failure there is logged, never thrown at the user.
   const track = (promise) => {
@@ -92,6 +103,17 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
     ];
   }
 
+  // ---- a file in another language ----
+
+  function otherLanguageState(key, searched) {
+    if (wasRequestedRecently(key) && !notFound.has(key)) return 'requested';
+    return searched.some(searchedToday) ? 'searched' : 'otherlanguage';
+  }
+
+  const otherLanguageEntry = (state, others, detail, url, actionUrl) => (state === 'searched'
+    ? entry(t.searched(config.wantedLanguage), t.searchedDetail(others), actionUrl('wait'))
+    : entry(t.otherLanguage(config.wantedLanguage), detail, url));
+
   // ---- movies (Radarr) ----
 
   async function movieState(imdb) {
@@ -99,9 +121,11 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
     if (!movie) return { movie: null, state: 'unknown' };
     if (!movie.id) return { movie, state: 'new' };
     // The lookup payload has no `hasFile`; an existing file shows up as `movieFile`.
-    if (movie.hasFile || movie.movieFile) return { movie, state: 'have' };
+    const others = otherLanguages(movie.movieFile);
+    if ((movie.hasFile || movie.movieFile) && !others) return { movie, state: 'have' };
     const queue = await radarr.get(`/queue/details?movieId=${movie.id}`);
     if (queue.length) return { movie, state: 'downloading', pct: progress(queue) };
+    if (others) return { movie, others, state: otherLanguageState(movieKey(imdb), [movie]) };
     if (notFound.has(movieKey(imdb))) return { movie, state: 'notfound' };
     return { movie, state: wasRequestedRecently(movieKey(imdb)) ? 'requested' : 'new' };
   }
@@ -111,9 +135,11 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
     if (!movie) throw new Error('movie not found');
     // Duplicate clicks are filtered before we get here, so "requested" (no file, nothing queued) is safe to act on.
     if (state === 'have' || state === 'downloading') return;
+    if (movie.movieFile && searchedToday(movie)) return;
     if (movie.id) {
-      // Known to Radarr but no file and nothing queued: make sure it is monitored and search again.
-      if (!movie.monitored) await radarr.put(`/movie/${movie.id}`, { ...movie, monitored: true });
+      // Known to Radarr but nothing queued, and no file or one in another language: monitor it and search again.
+      const { movieFile, ...rest } = movie;
+      if (!movie.monitored) await radarr.put(`/movie/${movie.id}`, { ...rest, monitored: true });
       await radarr.post('/command', { name: 'MoviesSearch', movieIds: [movie.id] });
     } else {
       const { qualityProfileId, rootFolderPath } = await resolveDefaults('radarr', radarr, config.radarr);
@@ -149,9 +175,12 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
   }
 
   async function movieStreams(imdb, actionUrl) {
-    const { state, pct } = await movieState(imdb);
+    const { state, pct, others } = await movieState(imdb);
     if (state === 'unknown') return [];
     if (state === 'have') return deleteEntries('movie', imdb, undefined, actionUrl);
+    if (others && state !== 'downloading' && state !== 'requested') {
+      return [otherLanguageEntry(state, others, t.otherLanguageMovie(others), actionUrl('movie', imdb), actionUrl), ...deleteEntries('movie', imdb, undefined, actionUrl)];
+    }
     if (state === 'new') return [entry(t.action, t.movieDetail, actionUrl('movie', imdb))];
     if (state === 'downloading') return [entry(t.downloading(pct), `${t.downloadingMovie(pct)}\n${doneHint}`, actionUrl('wait'))];
     if (state === 'notfound') return [entry(t.notFound, t.notFoundMovie, actionUrl('movie', imdb))];
@@ -164,6 +193,14 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
   const seasonQueue = async (id, season) => (await sonarr.get(`/queue/details?seriesId=${id}&includeEpisode=true`)).filter((row) => inSeason(row, season));
 
   const episodeByRunningNumber = async (id, number) => (await sonarr.get(`/episode?seriesId=${id}`)).find((e) => e.absoluteEpisodeNumber === number);
+
+  // The episodes that have a file in another language.
+  async function inOtherLanguage(id, episodes) {
+    const candidates = config.wantedLanguage ? episodes.filter((e) => e.hasFile) : [];
+    if (!candidates.length) return [];
+    const files = new Map((await sonarr.get(`/episodefile?seriesId=${id}`)).map((f) => [f.id, f]));
+    return candidates.map((episode) => ({ episode, others: otherLanguages(files.get(episode.episodeFileId)) })).filter(({ others }) => others);
+  }
 
   // Finds the season of an episode that is only known by its running number. That needs the episode list, which Sonarr
   // has once the series was added. Until then the season stays open.
@@ -180,9 +217,12 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
     if (!series.id) return { series, state: 'new' };
     const episodes = await sonarr.get(`/episode?seriesId=${series.id}`);
     const current = episodes.find((e) => e.seasonNumber === season && e.episodeNumber === episode);
-    if (current?.hasFile) return { series, state: 'have' };
+    const foreign = current?.hasFile ? await inOtherLanguage(series.id, episodes.filter((e) => e.seasonNumber === season)) : [];
+    const others = foreign.find(({ episode: e }) => e === current)?.others;
+    if (current?.hasFile && !others) return { series, state: 'have' };
     const mine = await seasonQueue(series.id, season);
     if (mine.length) return { series, state: 'downloading', pct: progress(mine) };
+    if (others) return { series, others, state: otherLanguageState(seasonKey(imdb, season), foreign.map(({ episode: e }) => e)) };
     if (notFound.has(seasonKey(imdb, season))) return { series, state: 'notfound' };
     return { series, state: wasRequestedRecently(seasonKey(imdb, season)) ? 'requested' : 'new' };
   }
@@ -225,7 +265,11 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
       series.monitored = true; // otherwise Sonarr never looks for what is still missing
       await sonarr.put(`/series/${id}`, series);
     }
-    const unmonitored = (await sonarr.get(`/episode?seriesId=${id}`)).filter((e) => e.seasonNumber === season && !e.monitored);
+    const episodes = (await sonarr.get(`/episode?seriesId=${id}`)).filter((e) => e.seasonNumber === season);
+    const foreign = await inOtherLanguage(id, episodes);
+    const missing = episodes.some((e) => !e.hasFile && !(Date.parse(e.airDateUtc) > now()));
+    if (!missing && foreign.some(({ episode }) => searchedToday(episode))) return;
+    const unmonitored = episodes.filter((e) => !e.monitored);
     if (unmonitored.length) await sonarr.put('/episode/monitor', { episodeIds: unmonitored.map((e) => e.id), monitored: true });
     const search = await sonarr.post('/command', { name: 'SeasonSearch', seriesId: id, seasonNumber: season });
     if (season !== wanted) markRequested(seasonKey(imdb, season)); // from now on the title is listed under its season
@@ -233,13 +277,15 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
   }
 
   // Sonarr's season search only grabs complete season packs. Many shows only exist as single episodes, so when the
-  // season search ends with nothing queued, search the missing episodes one by one. If that also finds nothing, say so.
+  // season search ends with nothing queued, search the missing episodes and those in another language one by one. If that also
+  // finds nothing, say so.
   // For anime, the season search already asks for every episode. That takes minutes, and a second round finds nothing new.
   async function followUpSeason(imdb, id, season, search, isAnime) {
     await waitForCommand(sonarr, search, isAnime ? 1200 : 60);
     await sleep(config.seriesSettleMs);
     if ((await seasonQueue(id, season)).length) return;
-    const missing = (await sonarr.get(`/episode?seriesId=${id}`)).filter((e) => e.seasonNumber === season && e.monitored && !e.hasFile);
+    const episodes = (await sonarr.get(`/episode?seriesId=${id}`)).filter((e) => e.seasonNumber === season && e.monitored);
+    const missing = [...episodes.filter((e) => !e.hasFile), ...(await inOtherLanguage(id, episodes)).map(({ episode }) => episode)];
     if (!missing.length) return;
     if (!isAnime) {
       console.log(`season ${season} of ${imdb}: no season pack, searching ${missing.length} episodes one by one`);
@@ -261,9 +307,12 @@ export function createBridge({ config, radarr, sonarr, anime = null, now = Date.
 
   async function seriesStreams(imdb, season, episode, actionUrl, isAnime) {
     const running = runningNumber(season);
-    const { state, pct } = await seriesState(imdb, season, episode);
+    const { state, pct, others } = await seriesState(imdb, season, episode);
     if (state === 'unknown') return [];
     if (state === 'have') return deleteEntries('season', imdb, season, actionUrl);
+    if (others && state !== 'downloading' && state !== 'requested') {
+      return [otherLanguageEntry(state, others, t.otherLanguageSeason(others, season), actionUrl(isAnime ? 'anime' : 'season', imdb, season), actionUrl), ...deleteEntries('season', imdb, season, actionUrl)];
+    }
     if (state === 'new') return [entry(t.action, running === undefined ? t.seasonDetail(season) : t.episodeDetail(running), actionUrl(isAnime ? 'anime' : 'season', imdb, season))];
     if (state === 'downloading') return [entry(t.downloading(pct), `${t.downloadingSeason(season, pct)}\n${doneHint}`, actionUrl('wait'))];
     if (state === 'notfound') return [entry(t.notFound, t.notFoundSeason(season), actionUrl(isAnime ? 'anime' : 'season', imdb, season))];

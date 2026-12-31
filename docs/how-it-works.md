@@ -40,9 +40,10 @@ Each time a title page opens, the bridge asks Radarr/Sonarr and shows exactly on
 | downloading | the title has rows in `/queue/details` | `Downloading NN%` |
 | requested | requested through this addon in the last 10 minutes | `Requested` |
 | nothing found | the follow-up check after a request found nothing queued | `Nothing found yet`, selecting it searches again |
+| other language | `WANTED_LANGUAGE` is set and the file lacks it | `Search in ...`, or a note if the last search was less than a day ago |
 | new | none of the above | `Download` button |
 
-Nothing is stored: state comes from the apps, apart from a small in-memory list of recent requests.
+Nothing is stored: state comes from the apps, apart from a small in-memory list of recent requests. Radarr and Sonarr also remember when they last searched for a title, which is how the daily limit survives a restart.
 
 ## Problems worth knowing about
 
@@ -70,4 +71,4 @@ With `ALLOW_DELETE=true`, a title that already has its file gets a "Delete from 
 
 ## Security model
 
-An action behind a `GET` is a request anyone can forge if they know the URL. The mitigation is layered and deliberately simple: a secret path segment compared in constant time, indistinguishable 404s, a per-client and a global rate limit, strict id validation, and no write access to anything except "add, monitor and search" in Radarr/Sonarr. See the README for the list.
+An action behind a `GET` is a request anyone can forge if they know the URL. The mitigation is layered and deliberately simple: a secret path segment compared in constant time, indistinguishable 404s, a per-client and a global rate limit, strict id validation, and no write access to anything except "add, monitor and search" in Radarr/Sonarr.

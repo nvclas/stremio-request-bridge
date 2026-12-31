@@ -43,7 +43,7 @@ export function loadConfig(env = process.env) {
   if (!radarr && !sonarr) problems.push('configure at least one of Radarr (RADARR_URL, RADARR_API_KEY) or Sonarr (SONARR_URL, SONARR_API_KEY)');
 
   const token = env.ACCESS_TOKEN || '';
-  if (token.length < 16) problems.push('ACCESS_TOKEN must be at least 16 characters (generate one with: npm run gen-token)');
+  if (token.length < 16) problems.push('ACCESS_TOKEN must be at least 16 characters (generate one with: openssl rand -hex 24)');
   if (!/^[A-Za-z0-9_-]+$/.test(token) && token) problems.push('ACCESS_TOKEN may only contain letters, digits, "-" and "_" (it is part of the URL)');
 
   const publicUrl = env.PUBLIC_URL ? stripSlash(env.PUBLIC_URL) : '';
@@ -70,6 +70,8 @@ export function loadConfig(env = process.env) {
     sourceName: env.SOURCE_NAME || 'Request',
     doneHint: env.DONE_HINT || undefined,
     minimumAvailability: env.MIN_AVAILABILITY || 'released',
+    // Offer another search when an existing file lacks this language, given by its English name as in Radarr and Sonarr.
+    wantedLanguage: env.WANTED_LANGUAGE?.trim() || undefined,
     allowDelete: bool(env.ALLOW_DELETE),
     // After a request, check back later and tell the user when nothing was found (instead of staying on "requested").
     followUp: env.FOLLOW_UP === undefined || env.FOLLOW_UP === '' ? true : bool(env.FOLLOW_UP),

@@ -1,9 +1,14 @@
 services:
-  stremio-request-bridge:
-    image: ghcr.io/rafaellopes/stremio-request-bridge:latest
+  request-bridge:
+    image: ghcr.io/nvclas/stremio-request-bridge:latest
+    container_name: request-bridge
     restart: unless-stopped
-    env_file: .env
-    # Publish on a private interface and put an HTTPS reverse proxy in front of it
-    # (Stremio on TVs and phones requires https). Do not expose this port to the internet unprotected.
+    environment:
+      PUBLIC_URL: https://request.example.com
+      ACCESS_TOKEN: change-me # openssl rand -hex 24
+      RADARR_URL: http://radarr:7878
+      RADARR_API_KEY: change-me
+      SONARR_URL: http://sonarr:8989
+      SONARR_API_KEY: change-me
     ports:
       - "127.0.0.1:7000:7000"
